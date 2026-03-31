@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>历史记录 - 公司分析工具</title>
+</head>
+<body>
+    <h1>查询历史</h1>
+    
+    <p><a href="/">返回首页</a></p>
+    
+    <div id="loading" style="display: none;">加载中...</div>
+    
+    <div id="historyList"></div>
+    
+    <div id="error" style="display: none; color: red;"></div>
+    
+    <div id="empty" style="display: none;">
+        <p>暂无历史记录</p>
+    </div>
+    
+    <p style="margin-top: 20px;">
+        <button onclick="clearHistory()">清空历史记录</button>
+    </p>
+    
+    <script>
+        // 加载历史记录
+        async function loadHistory() {
+            showLoading(true);
+            hideError();
+            
+            try {
+                const response = await fetch('/api/history');
+                const result = await response.json();
+                
+                if (result.success) {
+                    displayHistory(result.data);
+                } else {
+                    showError(result.error || '获取历史记录失败');
+                }
+            } catch (error) {
+                showError('网络错误: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+        
+        // 显示历史记录
+        function displayHistory(records) {
+            const historyList = document.getElementById('historyList');
+            historyList.innerHTML = '';
+            
+            if (!records || records.length === 0) {
+                document.getElementById('empty').style.display = 'block';
+                return;
+            }
+            
+            document.getElementById('empty').style.display = 'none';
+            
+            records.forEach(record => {
+                const div = document.createElement('div');
+                div.style.margin = '10px 0';
+                div.style.padding = '10px';
+                div.style.border = '1px solid #ccc';
+                
+                const link = document.createElement('a');
+                link.href = `/?company=${encodeURIComponent(record.company_name)}`;
+                link.textContent = record.company_name;
+                link.style.fontSize = '16px';
+                link.style.fontWeight = 'bold';
+                
+                const time = document.createElement('div');
+                time.textContent = `查询时间: ${formatDate(record.last_accessed)}`;
+                time.style.fontSize = '12px';
+                time.style.color = '#666';
+                
+                const deleteBtn = document.createElement('button');
+                deleteBtn.textContent = '删除';
+                deleteBtn.style.marginLeft = '10px';
+                deleteBtn.onclick = () => deleteHistory(record.company_name);
+                
+                div.appendChild(link);
+                div.appendChild(time);
+                div.appendChild(deleteBtn);
+                historyList.appendChild(div);
+            });
+        }
+        
+        // 格式化日期
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleString('zh-CN');
+        }
+        
+        // 删除单条记录
+        async function deleteHistory(companyName) {
+            if (!confirm(`确定要删除 "${companyName}" 的历史记录吗？`)) {
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/history/${encodeURIComponent(companyName)}`, {
+                    method: 'DELETE'
+                });
+                const result = await response.json();
+                
+                if (result.success) {
+                    loadHistory(); // 重新加载
+                } else {
+                    alert('删除失败: ' + (result.error || '未知错误'));
+                }
+            } catch (error) {
+                alert('删除失败: ' + error.message);
+            }
+        }
+        
+        // 清空历史记录
+        async function clearHistory() {
+            if (!confirm('确定要清空所有历史记录吗？此操作不可恢复。')) {
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/history', {
+                    method: 'DELETE'
+                });
+                const result = await response.json();
+                
+                if (result.success) {
+                    loadHistory(); // 重新加载
+                } else {
+                    alert('清空失败: ' + (result.error || '未知错误'));
+                }
+            } catch (error) {
+                alert('清空失败: ' + error.message);
+            }
+        }
+        
+        // 显示/隐藏加载状态
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+        
+        // 显示错误
+        function showError(message) {
+            const errorDiv = document.getElementById('error');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+        }
+        
+        // 隐藏错误
+        function hideError() {
+            document.getElementById('error').style.display = 'none';
+        }
+        
+        // 页面加载时获取历史记录
+        loadHistory();
+    </script>
+</body>
+</html>
